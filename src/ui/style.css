@@ -1,0 +1,39 @@
+/* 仮の画面の最低限の見た目 */
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  background: #0e2233;
+  color: #f2f5f7;
+  font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+/* 3D を描く場所。画面いっぱいに敷き、文字はこの上に重ねる */
+#view {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.placeholder {
+  position: relative;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+.placeholder h1 {
+  margin: 0 0 0.25rem;
+  font-size: 2rem;
+}
+
+.placeholder p {
+  margin: 0;
+  font-size: 1.125rem;
+  color: #b8c7d3;
+}

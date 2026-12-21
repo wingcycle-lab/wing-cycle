@@ -1,0 +1,14 @@
+{
+  "name": "wing-cycle",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "フィットネスバイクのペダルで空を飛ぶ 3D ブラウザゲーム",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": "26.x"
+  }
+}

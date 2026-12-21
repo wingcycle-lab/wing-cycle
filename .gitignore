@@ -1,0 +1,33 @@
+# 部品（この案件では使わない方針。うっかり入れたときの備え）
+node_modules/
+
+# 秘密の値（この案件には無い。うっかり置いたときの備え）
+.env*
+.dev.vars*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 参考用の画像と、実機確認の写真・録画（公開しない）。assets/ の中の素材は対象外
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+*.heic
+*.HEIC
+*.mov
+*.MOV
+*.mp4
+
+# 手元だけに置く作業用の文書と設定（公開しない）
+/docs/
+/.claude/
+/CLAUDE.md
+/CLAUDE.local.md
+/pedal-flight-game_*.md
+
+# そのほか
+npm-debug.log*
+.DS_Store
+Thumbs.db

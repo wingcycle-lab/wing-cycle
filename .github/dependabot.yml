@@ -1,0 +1,21 @@
+version: 2
+
+# この案件は npm の部品を使わない方針なので、見張るのは CI が使う GitHub Actions の部品だけ。
+# three.js は vendor/ に同梱しているため Dependabot の対象外（更新するときは手で入れ替え、CREDITS の版を直す）。
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    # 新しい版が出ても数日待ってから採用する（乗っ取られた版に飛びつかないため）
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ["*"]
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci(deps)"

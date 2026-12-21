@@ -1,0 +1,64 @@
+name: CI
+
+# 品質ゲート（GitHub Pages で配る、ビルド工程なしの静的サイト用）。
+# 人が手元でチェックを忘れても、push のたびにここで調べて、だめなら ❌ で知らせる。
+# GitHub Pages の公開はこの結果を待たない（❌ でも公開される）ので、送信前の確認の代わりにはならない。
+# 鍵や secrets は一切置かない。公開は GitHub Pages（main ブランチの直下）が行い、この CI は何も公開しない。
+# 追加の部品は入れない方針なので、npm install はしない。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: 単体テスト（node --test）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '26' # Node.js の LTS 版（手元と合わせる）
+
+      # 部品を入れない方針なので npm ci は打たない（npm test は node --test を呼ぶだけ）。
+      - name: テスト
+        if: hashFiles('package.json') != ''
+        run: npm test
+
+  secret-scan:
+    name: 秘密情報スキャン（全履歴）
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # 過去の履歴もすべて調べる
+
+      - name: gitleaks のインストール
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        # 同じ版の checksums.txt と照らしてから展開する（取れない・行が無い・合わないときは止める）
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          work="$(mktemp -d)"
+          curl -fsSL -o "${work}/${file}" "${base}/${file}"
+          curl -fsSL -o "${work}/checksums.txt" "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep -E "  ${file}\$" "${work}/checksums.txt" > "${work}/want.txt"
+          test "$(wc -l < "${work}/want.txt")" -eq 1
+          (cd "${work}" && sha256sum -c want.txt)
+          tar -xzf "${work}/${file}" -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: スキャン
+        run: gitleaks git --no-banner --redact .
