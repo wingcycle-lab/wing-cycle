@@ -1,5 +1,6 @@
 // Wing Cycle の入口。今は three.js が動くことの確認だけ（飛行の空間はこのあと作る）。
 import * as THREE from '../vendor/three/three.module.js';
+import { bluetoothSupported, openBikePicker } from './ble/check.js';
 
 // 画素の倍率の上限。高すぎると iPhone が発熱する（本格的な調整はこのあと行う）
 const MAX_PIXEL_RATIO = 2;
@@ -58,6 +59,34 @@ function start(renderer) {
     }
   });
 }
+
+function bleMessage({ result, reason }) {
+  if (result === 'selected') return 'バイクを選べました（まだつないでいません）';
+  if (result === 'closed') {
+    return 'バイクは選ばれませんでした。候補に出なかったときは、ペダルを漕いでからもう一度押してください';
+  }
+  return `Bluetooth を開けませんでした（${reason}）`;
+}
+
+function setupBluetoothCheck() {
+  const button = document.getElementById('ble-button');
+  const text = document.getElementById('ble-status');
+  if (!bluetoothSupported(navigator)) {
+    text.textContent = 'このブラウザでは Bluetooth を使えません。iPhone では Bluefy で開いてください';
+    return;
+  }
+  text.textContent = 'Web Bluetooth が使えます';
+  button.disabled = false;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    text.textContent = 'バイクを探しています…';
+    text.textContent = bleMessage(await openBikePicker(navigator));
+    button.disabled = false;
+  });
+}
+
+// 3D が使えなくても、Bluetooth の確認はできるようにする
+setupBluetoothCheck();
 
 const renderer = createRenderer();
 if (renderer) {
