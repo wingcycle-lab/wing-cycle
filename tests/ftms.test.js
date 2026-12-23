@@ -209,5 +209,5 @@ test('種類名の無いエラーは、本文を出さず、決めた言葉に�
   assert.equal(await reasonFor('機器の名前'), '選択: 不明・string・手がかりなし');
   assert.equal(await reasonFor(undefined), '選択: 不明・undefined・手がかりなし');
   assert.equal(await reasonFor(Object.create(null)), '選択: 不明・object・手がかりなし');
-  assert.equal(await reasonFor(7), '選択: 不明・number・手がかりなし');
+  assert.deepEqual(await start(async () => { throw 7; }).promise, { result: 'closed', reason: '番号 7' });
 });

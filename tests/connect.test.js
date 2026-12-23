@@ -19,6 +19,8 @@ test('やり直せる状態では押せるボタンを出し、速度は出さ�
   assert.match(describeState('failed', 'Timeout').text, /Timeout/);
   // 閉じただけのときに、失敗とは書かない
   assert.doesNotMatch(describeState('closed').text, /失敗|つなげません/);
+  assert.match(describeState('closed', '番号 7').text, /選ばれませんでした（番号 7）。/);
+  assert.match(describeState('closed').text, /選ばれませんでした。/);
 });
 
 // 画面部品の代わり。ボタンを押すところから切断までを、画面の値で追う

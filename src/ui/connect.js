@@ -19,7 +19,7 @@ export function describeState(state, reason) {
       return { text: 'つながっています', showSpeed: true };
     case 'closed':
       return {
-        text: 'バイクは選ばれませんでした。候補に出なかったときは、上の1と2を確かめて、もう一度押してください',
+        text: `バイクは選ばれませんでした${reason ? `（${reason}）` : ''}。候補に出なかったときは、上の1と2を確かめて、もう一度押してください`,
         button: CONNECT,
       };
     case 'failed':

@@ -53,7 +53,10 @@ export async function connectBike(nav, { onConnecting, onData, onDisconnect, tim
     device = await nav.bluetooth.requestDevice({ filters: [{ services: [FITNESS_MACHINE_SERVICE] }] });
   } catch (err) {
     // 自分で閉じたときも、機器が見つからなかったときも同じエラーになり、区別できない
-    return err?.name === 'NotFoundError' ? { result: 'closed' } : failure('選択', err);
+    if (err?.name === 'NotFoundError') return { result: 'closed' };
+    // 閉じたことを、エラーではなく番号だけで返すブラウザがある。別の理由の番号と見分けられるよう、番号も渡す
+    if (typeof err === 'number') return { result: 'closed', reason: `番号 ${err}` };
+    return failure('選択', err);
   }
   onConnecting();
   return subscribe(device, { onData, onDisconnect, timeoutMs });
