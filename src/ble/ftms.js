@@ -14,8 +14,29 @@ const KNOWN_ERRORS = [
 
 const namedError = (name) => Object.assign(new Error(name), { name });
 
-function failure(err) {
-  return { result: 'failed', reason: KNOWN_ERRORS.includes(err?.name) ? err.name : '不明' };
+// ブラウザによっては、種類名の無いエラーや、ただの文字が返る。
+// 本文には機器の名前が入りうるので出さず、当てはまる言葉だけを出す
+const ERROR_HINTS = [
+  [/cancel/i, '取り消し'],
+  [/not a function|undefined|null/i, '部品なし'],
+  [/time(d)? ?out/i, '時間切れ'],
+  [/pair|encrypt|authenti/i, 'ペアリング'],
+  [/permission|denied|authoriz/i, '許可なし'],
+  [/not connected|disconnect/i, '未接続'],
+  [/not found|no (such )?(device|service|characteristic)/i, '見つからない'],
+  [/support/i, '未対応'],
+];
+
+function errorKind(err) {
+  if (KNOWN_ERRORS.includes(err?.name)) return err.name;
+  const message = typeof err === 'string' ? err : err?.message;
+  const hint = typeof message === 'string' && ERROR_HINTS.find(([pattern]) => pattern.test(message))?.[1];
+  return `不明・${typeof err}・${hint || '手がかりなし'}`;
+}
+
+// stage は、失敗したときに最後に始めていた処理
+function failure(stage, err) {
+  return { result: 'failed', reason: `${stage}: ${errorKind(err)}` };
 }
 
 export function bluetoothSupported(nav) {
@@ -27,13 +48,12 @@ export function bluetoothSupported(nav) {
 export async function connectBike(nav, { onConnecting, onData, onDisconnect, timeoutMs = 15000 }) {
   let device;
   try {
-    device = await nav.bluetooth.requestDevice({
-      filters: [{ services: [FITNESS_MACHINE_SERVICE] }],
-      optionalServices: [FITNESS_MACHINE_SERVICE],
-    });
+    // filters に書いたサービスは、つないだあとも使える。同じものを optionalServices にも書くと
+    // 選択画面が出ないブラウザがある疑いがあるので、書かない
+    device = await nav.bluetooth.requestDevice({ filters: [{ services: [FITNESS_MACHINE_SERVICE] }] });
   } catch (err) {
     // 自分で閉じたときも、機器が見つからなかったときも同じエラーになり、区別できない
-    return err?.name === 'NotFoundError' ? { result: 'closed' } : failure(err);
+    return err?.name === 'NotFoundError' ? { result: 'closed' } : failure('選択', err);
   }
   onConnecting();
   return subscribe(device, { onData, onDisconnect, timeoutMs });
@@ -46,6 +66,7 @@ const inUse = new WeakSet();
 async function subscribe(device, { onData, onDisconnect, timeoutMs }) {
   let active = true; // 失敗・期限切れ・切断のあとは false。遅れて終わった処理を先へ進めないため
   let connected = false;
+  let stage = '準備';
   let characteristic;
   let giveUp;
   const interrupted = new Promise((_, reject) => { giveUp = reject; });
@@ -94,9 +115,13 @@ async function subscribe(device, { onData, onDisconnect, timeoutMs }) {
   }
 
   async function open() {
+    stage = '接続';
     const server = await step(device.gatt.connect());
+    stage = 'サービス';
     const service = await step(server.getPrimaryService(FITNESS_MACHINE_SERVICE));
+    stage = '項目';
     characteristic = await step(service.getCharacteristic(INDOOR_BIKE_DATA));
+    stage = '通知';
     characteristic.addEventListener('characteristicvaluechanged', onValue);
     await step(characteristic.startNotifications());
     connected = true;
@@ -110,6 +135,6 @@ async function subscribe(device, { onData, onDisconnect, timeoutMs }) {
     return { result: 'connected' };
   } catch (err) {
     cleanUp();
-    return failure(err);
+    return failure(stage, err);
   }
 }

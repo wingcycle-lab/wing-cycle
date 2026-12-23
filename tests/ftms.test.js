@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { bluetoothSupported, connectBike } from '../src/ble/ftms.js';
 
 const STAGES = ['connect', 'service', 'characteristic', 'notify'];
+const LABELS = ['接続', 'サービス', '項目', '通知']; // 画面に出す段階の名前
 const errorNamed = (name) => Object.assign(new Error('本文は出さない'), { name });
 const pause = (ms = 0) => new Promise((done) => setTimeout(done, ms));
 
@@ -80,7 +81,7 @@ test('呼んだその場で、共通のサービスだけを条件に選択画�
     throw errorNamed('NotFoundError');
   });
   // 結果を待つ前に、もう呼ばれている（タップの中で開く決まりのため）
-  assert.deepEqual(requests, [{ filters: [{ services: [0x1826] }], optionalServices: [0x1826] }]);
+  assert.deepEqual(requests, [{ filters: [{ services: [0x1826] }] }]);
   await promise;
 });
 
@@ -109,15 +110,15 @@ test('閉じた・見つからないときは closed を返し、もう一度呼
 
 test('選択画面を開けなければ、決めておいた種類名だけを返す', async () => {
   const refuse = (name) => start(async () => { throw errorNamed(name); }).promise;
-  assert.deepEqual(await refuse('SecurityError'), { result: 'failed', reason: 'SecurityError' });
-  assert.deepEqual(await refuse('SomethingElse'), { result: 'failed', reason: '不明' });
+  assert.deepEqual(await refuse('SecurityError'), { result: 'failed', reason: '選択: SecurityError' });
+  assert.deepEqual(await refuse('SomethingElse'), { result: 'failed', reason: '選択: 不明・object・手がかりなし' });
 });
 
 for (const [index, stage] of STAGES.entries()) {
   test(`${stage} の段階で失敗したら、そこで止まり、接続と受け口を片付ける`, async () => {
     const bike = fakeBike({ [stage]: () => { throw errorNamed('NetworkError'); } });
     const { promise } = startWith(bike);
-    assert.deepEqual(await promise, { result: 'failed', reason: 'NetworkError' });
+    assert.deepEqual(await promise, { result: 'failed', reason: `${LABELS[index]}: NetworkError` });
     assert.deepEqual(bike.stages(), [...STAGES.slice(0, index + 1), 'disconnect']);
     assert.equal(bike.listeners(), 0);
   });
@@ -126,7 +127,7 @@ for (const [index, stage] of STAGES.entries()) {
     let finish;
     const bike = fakeBike({ [stage]: () => new Promise((done) => { finish = done; }) });
     const { events, promise } = startWith(bike, { timeoutMs: 10 });
-    assert.deepEqual(await promise, { result: 'failed', reason: 'Timeout' });
+    assert.deepEqual(await promise, { result: 'failed', reason: `${LABELS[index]}: Timeout` });
     finish();
     await pause();
     // 期限のときと、遅れて終わったときの2回切る（遅れてつながった接続を残さない）
@@ -146,7 +147,7 @@ test('期限で諦めた処理が遅れて終わっても、つなぎ直した�
       return count === 1 ? new Promise((done) => { finishFirst = done; }) : undefined;
     },
   });
-  assert.deepEqual(await startWith(bike, { timeoutMs: 10 }).promise, { result: 'failed', reason: 'Timeout' });
+  assert.deepEqual(await startWith(bike, { timeoutMs: 10 }).promise, { result: 'failed', reason: '接続: Timeout' });
   const second = startWith(bike);
   assert.deepEqual(await second.promise, { result: 'connected' });
   finishFirst();
@@ -168,7 +169,7 @@ test('中身の無い通知は飛ばし、次の通知は受け取る', async ()
 
 test('想定外の機器でも、例外を外に出さずに失敗として返す', async () => {
   const device = { gatt: { connect: async () => ({}), disconnect: () => {} } };
-  assert.deepEqual(await start(async () => device).promise, { result: 'failed', reason: '不明' });
+  assert.deepEqual(await start(async () => device).promise, { result: 'failed', reason: '準備: 不明・object・部品なし' });
 });
 
 test('つなぐ途中で切れたら、切断の知らせではなく失敗として返す', async () => {
@@ -176,7 +177,7 @@ test('つなぐ途中で切れたら、切断の知らせではなく失敗と�
   const { events, promise } = startWith(bike);
   await pause();
   bike.device.emit('gattserverdisconnected');
-  assert.deepEqual(await promise, { result: 'failed', reason: 'Disconnected' });
+  assert.deepEqual(await promise, { result: 'failed', reason: 'サービス: Disconnected' });
   assert.deepEqual(events, ['connecting']);
   assert.equal(bike.listeners(), 0);
 });
@@ -199,4 +200,14 @@ test('つながったあとは、期限の時間を過ぎても切らない', as
   await pause(30);
   assert.equal(bike.stages().includes('disconnect'), false);
   assert.equal(bike.listeners(), 2);
+});
+
+test('種類名の無いエラーは、本文を出さず、決めた言葉に置き換える', async () => {
+  const reasonFor = async (err) => (await start(async () => { throw err; }).promise).reason;
+  assert.equal(await reasonFor('User cancelled 機器の名前'), '選択: 不明・string・取り消し');
+  assert.equal(await reasonFor(new Error('機器の名前 timed out')), '選択: 不明・object・時間切れ');
+  assert.equal(await reasonFor('機器の名前'), '選択: 不明・string・手がかりなし');
+  assert.equal(await reasonFor(undefined), '選択: 不明・undefined・手がかりなし');
+  assert.equal(await reasonFor(Object.create(null)), '選択: 不明・object・手がかりなし');
+  assert.equal(await reasonFor(7), '選択: 不明・number・手がかりなし');
 });
