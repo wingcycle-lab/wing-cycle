@@ -1,0 +1,192 @@
+/* 渓谷の試作。景色が主役なので、操作の部品は小さく端に寄せる */
+:root {
+  --ink: #26211d;
+  --paper: #f4f3f1;
+  --line: #b9b2aa;
+  --accent: #9a4a24;
+  --left: max(12px, env(safe-area-inset-left));
+  --right: max(12px, env(safe-area-inset-right));
+  --bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: #c3d3dc;
+  color: var(--ink);
+  font: 16px/1.5 -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button.main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.readout {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: var(--left);
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgb(38 33 29 / 72%);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.open,
+.stop {
+  position: fixed;
+  right: var(--right);
+  bottom: var(--bottom);
+}
+
+.panel {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  right: var(--right);
+  bottom: var(--bottom);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 316px;
+  max-width: calc(100% - 24px);
+  padding: 16px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.actions,
+.choices {
+  display: flex;
+  gap: 8px;
+}
+
+.actions button,
+.choices button {
+  flex: 1;
+  padding: 0 6px;
+}
+
+.switches {
+  display: grid;
+  gap: 12px;
+}
+
+.switches fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.switches legend {
+  padding: 0 0 4px;
+}
+
+.effects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* 選んでいるものは、色だけでなく印（✓）でも分かるようにする */
+[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+[aria-pressed="true"]::before {
+  content: "✓ ";
+}
+
+.result {
+  position: fixed;
+  inset: 0;
+  padding: 12px var(--right) var(--bottom) var(--left);
+  overflow-y: auto;
+  background: var(--paper);
+}
+
+.result h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.result p {
+  margin: 2px 0 6px;
+}
+
+.result table {
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
+.result th,
+.result td {
+  padding: 2px 18px 2px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+
+.result .conditions {
+  font-size: 14px;
+}
+
+.message {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 48px);
+  margin: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  transform: translate(-50%, -50%);
+}

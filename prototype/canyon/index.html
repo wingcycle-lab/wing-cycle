@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex">
+  <title>渓谷の試作 — Wing Cycle</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <p id="readout" class="readout">準備中</p>
+
+  <button id="open" class="open" type="button" hidden>操作を出す</button>
+
+  <section id="panel" class="panel" aria-label="操作" hidden>
+    <div class="actions">
+      <button id="run-laps" type="button" class="main">10分計測</button>
+      <button id="run-diagnosis" type="button">診断（約3分）</button>
+    </div>
+    <div id="switches" class="switches"></div>
+    <button id="hide" type="button">操作を隠す</button>
+  </section>
+
+  <button id="stop" class="stop" type="button" hidden>計測をやめる</button>
+
+  <section id="result" class="result" role="dialog" aria-modal="true" aria-labelledby="result-title" tabindex="-1" hidden>
+    <h1 id="result-title"></h1>
+    <p id="result-note"></p>
+    <table id="result-table"></table>
+    <p id="result-conditions" class="conditions"></p>
+    <button id="close" type="button">閉じる</button>
+  </section>
+
+  <p id="message" class="message" role="alert" hidden></p>
+</body>
+</html>
