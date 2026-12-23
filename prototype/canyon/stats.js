@@ -4,6 +4,12 @@ const SLOW_FRAME_MS = 40;
 const HITCH_MS = 100;
 const CAPPED_FPS = 55; // これ以上は、画面の更新の上限（多くは 60 回/秒）に隠れて差が見えない
 
+// いま描くかを決める。rate が 60 なら毎回、30 なら前に描いてから約 1/30 秒たったときだけ描く。
+// 画面の更新の時刻は少し前後するので、4 ミリ秒の余裕をみる
+export function isTimeToDraw(time, lastDrawn, rate) {
+  return rate >= 60 || time - lastDrawn >= 1000 / rate - 4;
+}
+
 // 描いた時刻（ミリ秒）の並びから、区間 [from, to) の中で始まったコマの時間を取り出す。
 // 終わりをまたぐ長いコマも、始まった側の区間に入れる（捨てると、引っかかりが消えて実際より良く見える）
 export function frameTimes(timestamps, from = -Infinity, to = Infinity) {

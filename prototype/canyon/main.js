@@ -4,7 +4,8 @@ import { LAP_SECONDS, STILL_VIEWS, cameraPosition, cameraTarget } from './terrai
 import { DRAW_DISTANCE, createCanyon } from './scene.js';
 import { loadGroundTextures } from './materials.js';
 import {
-  compareEffect, frameTimes, isDeclining, isDriftTooLarge, judgeLaps, pickDiagnosisScale, summarize,
+  compareEffect, frameTimes, isDeclining, isDriftTooLarge, isTimeToDraw, judgeLaps, pickDiagnosisScale,
+  summarize,
 } from './stats.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,8 +13,10 @@ const $ = (id) => document.getElementById(id);
 const EFFECTS = { fog: '霧', shadow: '影', spray: '水しぶき', plants: '草木', bumps: '岩の凹凸' };
 const SCALES = { 1: '1.0', 1.5: '1.5', 2: '2.0' };
 const DETAILS = { low: '低', mid: '中', high: '高' };
+// 1秒に描く回数の上限。30 は、画面を無線で映すときに送る量を減らし、動きのばらつきを抑えるため
+const RATES = { 60: '60回', 30: '30回' };
 const START_SETTINGS = {
-  fog: true, shadow: true, spray: true, plants: true, bumps: true, scale: 1.5, detail: 'mid',
+  fog: true, shadow: true, spray: true, plants: true, bumps: true, scale: 1.5, detail: 'mid', rate: 60,
 };
 
 // ?quick=1 は、計測の流れを確かめるための短縮版。数字は判断に使わない
@@ -60,6 +63,7 @@ function applySettings(next) {
 }
 
 function draw(time) {
+  if (!isTimeToDraw(time, lastTime, settings.rate)) return;
   const view = cameraAt(time);
   camera.position.copy(view.position);
   camera.lookAt(view.target.x, view.target.y, view.target.z);
@@ -147,7 +151,8 @@ async function measureLaps(rows) {
   }
   const laps = rows.map((r) => r.result);
   const declining = isDeclining(laps) ? '。後半に下がり続けている' : '';
-  return `${LAP_NOTES[judgeLaps(laps)]}${declining}（熱さとテレビ側の滑らかさは、別に確かめる）`;
+  const verdict = settings.rate === 60 ? LAP_NOTES[judgeLaps(laps)] : '1秒に30回までに抑えているため、判定はしない';
+  return `${verdict}${declining}（熱さとテレビ側の滑らかさは、別に確かめる）`;
 }
 
 const EFFECT_NOTES = {
@@ -242,6 +247,7 @@ function describeConditions(used, load) {
     renderer.getContext() instanceof WebGL2RenderingContext ? 'WebGL2' : 'WebGL2 ではない（判断には使わない）',
     `細かさ ${SCALES[used.scale]}（実際の倍率 ${realScale(used.scale).toFixed(2)}）`,
     `三角形 ${DETAILS[used.detail]}`,
+    used.rate === 60 ? '描く回数は抑えない' : `描く回数は1秒に ${RATES[used.rate]}まで`,
     effects.join('・'),
     `1コマの重さ: ${load}`,
     `描画距離 ${DRAW_DISTANCE}m`,
@@ -309,6 +315,7 @@ function buildSwitches() {
   };
   $('switches').append(
     group('効果', 'effects', Object.entries(EFFECTS).map(([name, label]) => button(label, name))),
+    group('1秒に描く回数', 'choices', [60, 30].map((r) => button(RATES[r], 'rate', r))),
     group('画面の細かさ', 'choices', [1, 1.5, 2].map((s) => button(SCALES[s], 'scale', s))),
     group('三角形の数', 'choices', Object.entries(DETAILS).map(([d, label]) => button(label, 'detail', d))),
   );

@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compareEffect, frameTimes, isDeclining, isDriftTooLarge, judgeLaps, pickDiagnosisScale, summarize,
+  compareEffect, frameTimes, isDeclining, isDriftTooLarge, isTimeToDraw, judgeLaps, pickDiagnosisScale,
+  summarize,
 } from '../prototype/canyon/stats.js';
 
 const lap = (fps, extra = {}) => ({ fps, p95: 17, slowShare: 0, hitches: 0, ...extra });
@@ -17,6 +18,36 @@ test('区間をまたぐ長いコマも、始まった側の区間で1回だけ�
   assert.deepEqual(second, [16, 1084]);
   assert.deepEqual(third, [16]);
   assert.equal(summarize(first).hitches, 1);
+});
+
+test('30回に抑えると、画面の更新の2回に1回だけ、同じ間隔で描く', () => {
+  const drawn = [];
+  let last = 0;
+  for (let i = 1; i <= 120; i++) {
+    const time = i * (1000 / 60) + (i % 3) - 1; // 画面の更新の時刻が ±1 ミリ秒ずれる場合
+    if (isTimeToDraw(time, last, 30)) {
+      drawn.push(time);
+      last = time;
+    }
+  }
+  assert.equal(drawn.length, 60);
+  assert.ok(frameTimes(drawn).every((t) => Math.abs(t - 1000 / 30) < 3));
+  assert.equal(isTimeToDraw(1, 0, 60), true);
+});
+
+test('更新が1秒に30回や120回の画面でも、30回に抑えると30回になる', () => {
+  for (const hz of [30, 120]) {
+    let last = 0;
+    let count = 0;
+    for (let i = 1; i <= hz * 2; i++) {
+      const time = i * (1000 / hz);
+      if (isTimeToDraw(time, last, 30)) {
+        count++;
+        last = time;
+      }
+    }
+    assert.equal(count, 60, `${hz} 回の画面`);
+  }
 });
 
 test('区間の中で始まったコマだけを数える', () => {
