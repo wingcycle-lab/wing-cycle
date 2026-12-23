@@ -15,9 +15,15 @@
     <h1>Wing Cycle</h1>
     <p id="status">準備中</p>
   </main>
-  <section class="ble-check">
-    <button id="ble-button" type="button" disabled>Bluetooth 確認</button>
-    <p id="ble-status" role="status"></p>
+  <section class="connect">
+    <ol id="connect-guide">
+      <li>バイクの専用アプリを完全に終了する</li>
+      <li>ペダルを数回漕いで、バイクを起こす</li>
+      <li>「バイクに接続」を押して、出てきたバイクを選ぶ</li>
+    </ol>
+    <p id="speed" class="speed" hidden><span id="speed-value">--.-</span> km/h</p>
+    <button id="connect-button" type="button" disabled>バイクに接続</button>
+    <p id="connect-status" role="status"></p>
   </section>
 </body>
 </html>
