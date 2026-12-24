@@ -1,7 +1,9 @@
 // 試し用の入力（?debug=1）の判定・記録の形・欄の動きを、偽の画面部品で確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createLog, describeKey, describeNotification, isDebug, setupDebugPanel, toHex } from '../src/input/debug.js';
+import {
+  createLog, describeIntervals, describeKey, describeNotification, isDebug, setupDebugPanel, toHex,
+} from '../src/input/debug.js';
 import { createSpeedSource } from '../src/game/speed-source.js';
 
 const view = (...bytes) => new DataView(Uint8Array.from(bytes).buffer);
@@ -87,4 +89,37 @@ test('欄を作り、つまみ・Shift・キー・通知が速度と記録に出
 
   panel.onRaw(view(0x01, 0x00), {});
   assert.equal(logBox.textContent, '受信 01 00 → 速度なし\nキー code=ShiftLeft key=Shift');
+});
+
+test('受信間隔の行は、まだ無いときとあるときで書き方を変える', () => {
+  assert.equal(describeIntervals({ count: 0 }), '受信間隔 まだありません');
+  assert.equal(
+    describeIntervals({ count: 3, averageMs: 980, maxMs: 1214 }),
+    '受信間隔 平均 0.98 秒・最大 1.21 秒（直近 3 回）',
+  );
+});
+
+test('通知のたびに届いた間隔を数え（速度なしも含む）、なめらかなバイクの速度を出す', () => {
+  const { doc, win, find } = fakeDom();
+  const speed = createSpeedSource({ debug: true });
+  const times = [1000, 2000, 3200];
+  const panel = setupDebugPanel(doc, win, speed, () => times.shift());
+  const intervalText = find((n) => n.className === 'debug-interval');
+  const bikeText = find((n) => n.className === 'debug-bike');
+  assert.equal(intervalText.textContent, '受信間隔 まだありません');
+  assert.equal(bikeText.textContent, 'バイク（なめらか） 0.0 km/h');
+
+  panel.onRaw(view(0x00, 0x00, 0x77, 0x08), { speedKmh: 21.67 });
+  panel.onRaw(view(0x01, 0x00), {}); // 速度の入っていない通知も数える
+  panel.onRaw(view(0x00, 0x00, 0x77, 0x08), { speedKmh: 21.67 });
+  assert.equal(intervalText.textContent, '受信間隔 平均 1.10 秒・最大 1.20 秒（直近 2 回）');
+
+  speed.setBikeSpeed(20);
+  speed.update(0.25);
+  panel.render();
+  const halfway = Number(bikeText.textContent.match(/([\d.]+) km\/h/)[1]);
+  assert.ok(halfway > 0 && halfway < 20);
+  for (let i = 0; i < 40; i += 1) speed.update(0.25);
+  panel.render();
+  assert.equal(bikeText.textContent, 'バイク（なめらか） 20.0 km/h');
 });

@@ -1,7 +1,9 @@
 // 速度の元（バイク／試し用の切り替えと、Shift の加速）を確かめる。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEBUG_MAX_KMH, createFrameDelta, createSpeedSource } from '../src/game/speed-source.js';
+import {
+  DEBUG_MAX_KMH, SMOOTHING_SECONDS, createFrameDelta, createSpeedSource, smoothToward,
+} from '../src/game/speed-source.js';
 
 const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} ≠ ${expected}`);
 
@@ -10,16 +12,57 @@ test('debug の有無で、使う速度の元が決まる', () => {
   assert.equal(createSpeedSource({ debug: false }).source, 'bike');
 });
 
-test('バイクの速度はそのまま使い、数でないものは無視する', () => {
+// 十分な時間 update する（0.25 秒ずつ）
+const settle = (speed, seconds = 10) => {
+  for (let t = 0; t < seconds; t += 0.25) speed.update(0.25);
+};
+
+test('バイクの速度は目標として受け取り、なめらかに近づける。数でないものは無視する', () => {
   const speed = createSpeedSource({ debug: false });
   assert.equal(speed.speedKmh, 0);
   speed.setBikeSpeed(21.7);
+  assert.equal(speed.speedKmh, 0); // 受け取っただけでは変わらない
+  speed.update(0.25);
+  assert.ok(speed.speedKmh > 0 && speed.speedKmh < 21.7);
   speed.setBikeSpeed(undefined);
   speed.setBikeSpeed(Number.NaN);
-  assert.equal(speed.speedKmh, 21.7);
   speed.setSlider(30); // 試し用のつまみは、バイクのときは効かない
-  speed.update(0.1);
+  settle(speed);
   assert.equal(speed.speedKmh, 21.7);
+  assert.equal(speed.bikeKmh, 21.7);
+});
+
+test('なめらかにする計算: 時定数と同じ時間で差の約63%を詰め、目標を越えない', () => {
+  assert.equal(smoothToward(10, 20, 0, 0.5), 10);
+  near(smoothToward(0, 10, 0.5, 0.5), 10 * (1 - Math.exp(-1)));
+  assert.ok(smoothToward(0, 10, 100, 0.5) <= 10);
+  assert.equal(smoothToward(9.995, 10, 0.001, 0.5), 10); // 差が 0.01 未満ならそろえる
+  assert.ok(smoothToward(20, 0, 0.1, 0.5) > 0); // 下がるときも段差なく
+});
+
+test('なめらかにする計算: おかしな時間差では動かさず、強さが 0 以下ならすぐそろえる', () => {
+  assert.equal(smoothToward(10, 20, -1, 0.5), 10);
+  assert.equal(smoothToward(10, 20, Number.NaN, 0.5), 10);
+  assert.equal(smoothToward(10, 20, 0.1, 0), 20);
+  assert.equal(smoothToward(10, 20, 0.1, -1), 20);
+});
+
+test('1秒に30回でも60回でも、同じ時間がたてば同じ速度になる', () => {
+  let at30 = 0;
+  let at60 = 0;
+  for (let i = 0; i < 30; i += 1) at30 = smoothToward(at30, 20, 1 / 30, SMOOTHING_SECONDS);
+  for (let i = 0; i < 60; i += 1) at60 = smoothToward(at60, 20, 1 / 60, SMOOTHING_SECONDS);
+  assert.ok(Math.abs(at30 - at60) < 1e-6, `${at30} と ${at60}`);
+  assert.ok(at30 > 17 && at30 < 18); // 1秒で差の約86%
+});
+
+test('試し用のときも、なめらかにしたバイクの速度は読めるが、使う速度はつまみ側', () => {
+  const speed = createSpeedSource({ debug: true });
+  speed.setBikeSpeed(15);
+  speed.setSlider(5);
+  settle(speed);
+  assert.equal(speed.bikeKmh, 15);
+  assert.equal(speed.speedKmh, 5);
 });
 
 test('試し用では、つまみの値がすぐ速度になり、範囲に収める', () => {

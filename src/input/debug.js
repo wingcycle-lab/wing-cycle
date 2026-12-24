@@ -3,8 +3,17 @@
 // 記録に出すのは通知の中身とキーの名前だけ。機器の名前や ID は扱わない。
 import { formatSpeed } from '../ui/connect.js';
 import { DEBUG_MAX_KMH } from '../game/speed-source.js';
+import { createIntervalStats } from '../game/interval-stats.js';
 
 const MAX_LOG_LINES = 50;
+const INTERVAL_COUNT = 20; // 受信間隔を何回分ためるか
+
+// 受信間隔の行。秒は小数2桁
+export function describeIntervals({ count, averageMs, maxMs }) {
+  if (count === 0) return '受信間隔 まだありません';
+  const sec = (ms) => (ms / 1000).toFixed(2);
+  return `受信間隔 平均 ${sec(averageMs)} 秒・最大 ${sec(maxMs)} 秒（直近 ${count} 回）`;
+}
 
 export function isDebug(search) {
   return new URLSearchParams(search).get('debug') === '1';
@@ -42,13 +51,22 @@ export function createLog(max = MAX_LOG_LINES) {
 
 const isShift = (event) => event.key === 'Shift';
 
+const bikeLine = (kmh) => `バイク（なめらか） ${formatSpeed(kmh)} km/h`;
+
+// 毎フレーム呼ぶので、文字が変わったときだけ書き換える
+function setText(node, text) {
+  if (node.textContent !== text) node.textContent = text;
+}
+
 function el(doc, tag, props = {}) {
   return Object.assign(doc.createElement(tag), props);
 }
 
-// 試し用の欄を作って body に足す。返す onRaw は接続画面に、render は毎フレームの更新に渡す
-export function setupDebugPanel(doc, win, speedSource) {
+// 試し用の欄を作って body に足す。返す onRaw は接続画面に、render は毎フレームの更新に渡す。
+// now は通知が届いた時刻（ミリ秒）を返す関数（テストでは偽の時計を渡す）
+export function setupDebugPanel(doc, win, speedSource, now = () => performance.now()) {
   const log = createLog();
+  const intervals = createIntervalStats(INTERVAL_COUNT);
   const panel = el(doc, 'aside', { className: 'debug' });
   panel.setAttribute('aria-label', 'デバッグ');
   const title = el(doc, 'h2', { textContent: 'デバッグ' });
@@ -57,8 +75,10 @@ export function setupDebugPanel(doc, win, speedSource) {
   label.append(slider);
   const speed = el(doc, 'p', { className: 'debug-speed', textContent: `${formatSpeed(0)} km/h` });
   const hint = el(doc, 'p', { textContent: 'Shift を押している間は加速' });
+  const bikeSpeed = el(doc, 'p', { className: 'debug-bike', textContent: bikeLine(0) });
+  const intervalText = el(doc, 'p', { className: 'debug-interval', textContent: describeIntervals(intervals.summary()) });
   const logBox = el(doc, 'pre', { className: 'debug-log' });
-  panel.append(title, label, speed, hint, logBox);
+  panel.append(title, label, speed, hint, bikeSpeed, intervalText, logBox);
   doc.body.append(panel);
 
   function addLine(line) {
@@ -79,12 +99,15 @@ export function setupDebugPanel(doc, win, speedSource) {
   win.addEventListener('blur', () => speedSource.setBoost(false));
 
   return {
+    // 通知のたびに呼ばれる（速度の無い通知も）。届く間隔は通知そのものの間隔なので、どれも数える
     onRaw(view, parsed) {
+      intervals.record(now());
+      intervalText.textContent = describeIntervals(intervals.summary());
       addLine(describeNotification(view, parsed));
     },
     render() {
-      const text = `${formatSpeed(speedSource.speedKmh)} km/h`;
-      if (speed.textContent !== text) speed.textContent = text;
+      setText(speed, `${formatSpeed(speedSource.speedKmh)} km/h`);
+      setText(bikeSpeed, bikeLine(speedSource.bikeKmh));
     },
   };
 }
