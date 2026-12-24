@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  createLog, describeIntervals, describeKey, describeNotification, isDebug, setupDebugPanel, toHex,
+  createLog, describeFlight, describeIntervals, describeKey, describeNotification, isDebug, setupDebugPanel, toHex,
 } from '../src/input/debug.js';
 import { createSpeedSource } from '../src/game/speed-source.js';
 
@@ -122,4 +122,27 @@ test('通知のたびに届いた間隔を数え（速度なしも含む）、�
   for (let i = 0; i < 40; i += 1) speed.update(0.25);
   panel.render();
   assert.equal(bikeText.textContent, 'バイク（なめらか） 20.0 km/h');
+});
+
+test('飛行の行は、高度と符号付きの上下の速さを出す', () => {
+  assert.equal(describeFlight({ y: 30, verticalMs: 0 }), '高度 30.0 m・上下 +0.0 m/s');
+  assert.equal(describeFlight({ y: 30, verticalMs: -0.03 }), '高度 30.0 m・上下 +0.0 m/s');
+  assert.equal(describeFlight({ y: 12.34, verticalMs: -3.04 }), '高度 12.3 m・上下 -3.0 m/s');
+  assert.equal(describeFlight({ y: 50, verticalMs: 2.26 }), '高度 50.0 m・上下 +2.3 m/s');
+});
+
+test('飛行の状態を渡したときだけ高度の行を出し、render で書き換える', () => {
+  const without = fakeDom();
+  setupDebugPanel(without.doc, without.win, createSpeedSource({ debug: true }));
+  assert.equal(without.find((n) => n.className === 'debug-flight'), undefined);
+
+  const { doc, win, find } = fakeDom();
+  const state = { y: 30, verticalMs: 0 };
+  const panel = setupDebugPanel(doc, win, createSpeedSource({ debug: true }), undefined, () => state);
+  const flightText = find((n) => n.className === 'debug-flight');
+  assert.equal(flightText.textContent, '高度 30.0 m・上下 +0.0 m/s');
+  state.y = 25.5;
+  state.verticalMs = -3.2;
+  panel.render();
+  assert.equal(flightText.textContent, '高度 25.5 m・上下 -3.2 m/s');
 });

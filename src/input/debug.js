@@ -53,6 +53,12 @@ const isShift = (event) => event.key === 'Shift';
 
 const bikeLine = (kmh) => `バイク（なめらか） ${formatSpeed(kmh)} km/h`;
 
+// 飛行の行。上下の速さは符号を付ける（+0.0 は高度を保っている）
+export function describeFlight({ y, verticalMs }) {
+  const vertical = Math.abs(verticalMs) < 0.05 ? '+0.0' : `${verticalMs > 0 ? '+' : ''}${verticalMs.toFixed(1)}`;
+  return `高度 ${y.toFixed(1)} m・上下 ${vertical} m/s`;
+}
+
 // 毎フレーム呼ぶので、文字が変わったときだけ書き換える
 function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;
@@ -63,8 +69,9 @@ function el(doc, tag, props = {}) {
 }
 
 // 試し用の欄を作って body に足す。返す onRaw は接続画面に、render は毎フレームの更新に渡す。
-// now は通知が届いた時刻（ミリ秒）を返す関数（テストでは偽の時計を渡す）
-export function setupDebugPanel(doc, win, speedSource, now = () => performance.now()) {
+// now は通知が届いた時刻（ミリ秒）を返す関数（テストでは偽の時計を渡す）。
+// readFlight は飛行の状態を返す関数（任意）。渡したときだけ高度の行を出す
+export function setupDebugPanel(doc, win, speedSource, now = () => performance.now(), readFlight = undefined) {
   const log = createLog();
   const intervals = createIntervalStats(INTERVAL_COUNT);
   const panel = el(doc, 'aside', { className: 'debug' });
@@ -78,7 +85,8 @@ export function setupDebugPanel(doc, win, speedSource, now = () => performance.n
   const bikeSpeed = el(doc, 'p', { className: 'debug-bike', textContent: bikeLine(0) });
   const intervalText = el(doc, 'p', { className: 'debug-interval', textContent: describeIntervals(intervals.summary()) });
   const logBox = el(doc, 'pre', { className: 'debug-log' });
-  panel.append(title, label, speed, hint, bikeSpeed, intervalText, logBox);
+  const flightText = readFlight ? el(doc, 'p', { className: 'debug-flight', textContent: describeFlight(readFlight()) }) : null;
+  panel.append(title, label, speed, hint, bikeSpeed, ...(flightText ? [flightText] : []), intervalText, logBox);
   doc.body.append(panel);
 
   function addLine(line) {
@@ -108,6 +116,7 @@ export function setupDebugPanel(doc, win, speedSource, now = () => performance.n
     render() {
       setText(speed, `${formatSpeed(speedSource.speedKmh)} km/h`);
       setText(bikeSpeed, bikeLine(speedSource.bikeKmh));
+      if (flightText) setText(flightText, describeFlight(readFlight()));
     },
   };
 }
