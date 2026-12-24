@@ -101,3 +101,55 @@ body {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+/* 試し用の欄（?debug=1 のときだけ作られる）。画面の右上に重ねる */
+.debug {
+  position: fixed;
+  top: calc(0.5rem + env(safe-area-inset-top));
+  right: calc(0.5rem + env(safe-area-inset-right));
+  width: min(22rem, calc(100vw - 1rem));
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: rgb(14 34 51 / 90%);
+  font-size: 0.875rem;
+}
+
+.debug h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.debug label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.debug input[type="range"] {
+  flex: 1;
+  min-height: 32px;
+}
+
+.debug p {
+  margin: 0.25rem 0;
+}
+
+.debug .debug-speed {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 記録欄。高さを決めて、あふれたら中でスクロールする */
+.debug .debug-log {
+  height: 10rem;
+  margin: 0.5rem 0 0;
+  padding: 0.5rem;
+  overflow-y: auto;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 35%);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}

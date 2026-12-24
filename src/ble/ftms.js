@@ -76,7 +76,8 @@ async function subscribe(device, { onData, onDisconnect, timeoutMs }) {
   const timer = setTimeout(() => giveUp(namedError('Timeout')), timeoutMs);
 
   function onValue({ target: { value } }) {
-    if (value) onData(parseIndoorBikeData(value)); // 中身の無い通知は飛ばす
+    // 中身の無い通知は飛ばす。2つ目は届いたままの中身（試し用の記録に出す）
+    if (value) onData(parseIndoorBikeData(value), value);
   }
 
   // バイクは同時に1つとしかつながれないので、使わなくなった接続は必ず切る（購読もそこで終わる）。

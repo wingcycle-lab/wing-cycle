@@ -35,7 +35,8 @@ export function formatSpeed(kmh) {
   return kmh === undefined ? '--.-' : kmh.toFixed(1);
 }
 
-export function setupConnect(nav, doc) {
+// onSpeed(kmh): 速度の入った通知のたびに呼ぶ。onRaw(value, parsed): 通知が届くたびに呼ぶ（試し用の記録）
+export function setupConnect(nav, doc, { onSpeed, onRaw } = {}) {
   const guide = doc.getElementById('connect-guide');
   const button = doc.getElementById('connect-button');
   const status = doc.getElementById('connect-status');
@@ -55,8 +56,11 @@ export function setupConnect(nav, doc) {
     speedBox.hidden = !view.showSpeed;
   }
 
-  function onData({ speedKmh }) {
+  function onData(parsed, value) {
+    onRaw?.(value, parsed); // 速度の無い通知も記録に出すので、確かめる前に渡す
+    const { speedKmh } = parsed;
     if (speedKmh === undefined) return; // 速度の入っていない通知では、表示を変えない
+    onSpeed?.(speedKmh);
     receiving = true;
     speedValue.textContent = formatSpeed(speedKmh);
     show('receiving');

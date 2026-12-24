@@ -157,6 +157,16 @@ test('期限で諦めた処理が遅れて終わっても、つなぎ直した�
   assert.deepEqual(second.events, ['connecting', { speedKmh: 21.67 }]);
 });
 
+test('通知の2つ目の引数に、届いたままの中身を渡す', async () => {
+  const bike = fakeBike();
+  const raws = [];
+  const { promise } = startWith(bike, { onData: (_, raw) => raws.push(raw) });
+  await promise;
+  bike.notify('00 0B 77 08 0B');
+  assert.equal(raws.length, 1);
+  assert.equal(raws[0], bike.characteristic.value);
+});
+
 test('中身の無い通知は飛ばし、次の通知は受け取る', async () => {
   const bike = fakeBike();
   const { events, promise } = startWith(bike);

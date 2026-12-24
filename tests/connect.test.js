@@ -79,3 +79,36 @@ test('接続から速度の表示、切断までを画面に出す', async () =>
   assert.equal(parts['connect-button'].disabled, false);
   assert.equal(parts['connect-guide'].hidden, false);
 });
+
+test('通知が届くたびに onRaw へ、速度があるときだけ onSpeed へ渡す', async () => {
+  const handlers = {};
+  const target = (extra) => ({
+    addEventListener: (type, run) => { handlers[type] = run; },
+    removeEventListener: (type) => { delete handlers[type]; },
+    ...extra,
+  });
+  const characteristic = target({ startNotifications: async () => {} });
+  const service = { getCharacteristic: async () => characteristic };
+  const device = target({
+    gatt: { connect: async () => ({ getPrimaryService: async () => service }), disconnect: () => {} },
+  });
+  const { parts, doc } = fakePage();
+  const raws = [];
+  const speeds = [];
+  setupConnect({ bluetooth: { requestDevice: async () => device } }, doc, {
+    onRaw: (value, parsed) => raws.push([value.byteLength, parsed.speedKmh]),
+    onSpeed: (kmh) => speeds.push(kmh),
+  });
+  await parts['connect-button'].click();
+
+  const notify = (...bytes) => handlers.characteristicvaluechanged(
+    { target: { value: new DataView(Uint8Array.from(bytes).buffer) } },
+  );
+  notify(0x00, 0x00, 0x77, 0x08);
+  const statusBefore = parts['connect-status'].textContent;
+  notify(0x01, 0x00); // 速度の入っていない通知
+  assert.equal(parts['connect-status'].textContent, statusBefore);
+  assert.deepEqual(raws, [[4, 21.67], [2, undefined]]);
+  assert.deepEqual(speeds, [21.67]);
+  assert.equal(parts['speed-value'].textContent, '21.7');
+});
